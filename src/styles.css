@@ -1,0 +1,37 @@
+/*
+ * CSS variables the shared components (PriceChart, PriceTargetTable,
+ * ProseBody) rely on via Tailwind utility classes (bg-card, border-border,
+ * text-muted-foreground, etc). Copied verbatim from
+ * stockofthemonth-frontend/app/globals.css's :root/.dark blocks, trimmed to
+ * just the variables these components use.
+ *
+ * The public site already defines these (don't double-import there).
+ * Consumers on Tailwind v3 (no CSS-first @theme support) additionally need
+ * these variable names mapped to utility classes in tailwind.config.js --
+ * see sotm-studio/frontend/tailwind.config.js's `content-ui` block.
+ */
+:root {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.21 0.03 248);
+  --card: oklch(1 0 0);
+  --primary: oklch(0.43 0.1 151);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.96 0.01 150);
+  --secondary-foreground: oklch(0.43 0.1 151);
+  --muted-foreground: oklch(0.5 0.02 250);
+  --destructive: oklch(0.58 0.22 25);
+  --border: oklch(0.91 0.01 150);
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+}
