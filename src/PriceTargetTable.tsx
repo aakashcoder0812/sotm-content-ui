@@ -47,7 +47,7 @@ export function PriceTargetTable({ priceTarget }: { priceTarget: PriceTarget | n
         </tbody>
       </table>
       <p className="px-3 pb-3 text-xs italic text-muted-foreground">
-        My own estimate, not a guarantee — as of {asOf}.
+        My own estimate, not a guarantee, as of {asOf}.
       </p>
     </div>
   )
