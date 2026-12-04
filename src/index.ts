@@ -13,6 +13,7 @@ export { CongressCard } from './CongressCard'
 export {
   parseInstitutionalSnapshot,
   parseCongressionalSnapshot,
+  isDisplayable,
   managerLabel,
   MANAGER_PRINCIPALS,
   movementLabel,
