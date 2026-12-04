@@ -49,6 +49,8 @@ describe('display rules copied from the report', () => {
     for (const name of Object.keys(MANAGER_PRINCIPALS)) {
       expect(managerLabel(name)).not.toContain(') (')
     }
+    // A snapshot minted before the roster rename still keeps its principal.
+    expect(managerLabel('Greenlight Capital (DME)')).toBe('Greenlight Capital (DME) · David Einhorn')
   })
 
   it('uses the report wording for transaction types', () => {

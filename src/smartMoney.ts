@@ -269,6 +269,10 @@ export const MANAGER_PRINCIPALS: Record<string, string> = {
   'Fundsmith': 'Terry Smith',
   'Gates Foundation Trust': 'Bill Gates',
   'Greenlight Capital': 'David Einhorn',
+  // Legacy display name: gold snapshots published before the 2026-12-04 roster
+  // rename still carry it, and they must not lose the principal (the label
+  // separator keeps the brackets from doubling).
+  'Greenlight Capital (DME)': 'David Einhorn',
   'H&H International': 'Duan Yongping',
   'Himalaya Capital': 'Li Lu',
   'Icahn Capital': 'Carl Icahn',
