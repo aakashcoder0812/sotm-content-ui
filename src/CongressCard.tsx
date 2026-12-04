@@ -52,9 +52,11 @@ export function CongressCard({ snapshot }: { snapshot: unknown }) {
           <ul className="mt-4 flex flex-col divide-y divide-border">
             {rows.map((trade, index) => (
               <li key={`${trade.member_name}-${trade.transaction_date}-${index}`} className="py-2.5">
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex flex-col gap-0.5 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-foreground">
+                    {/* Never truncate a member or their party/state: at 390px
+                        "Nancy Pelosi..." was dropping "· Democrat, CA11". */}
+                    <p className="whitespace-normal break-words text-sm font-medium text-foreground">
                       {cleanMemberName(trade.member_name)}
                       {memberAffiliation(trade) && (
                         <span className="font-normal text-muted-foreground"> · {memberAffiliation(trade)}</span>
@@ -66,7 +68,7 @@ export function CongressCard({ snapshot }: { snapshot: unknown }) {
                       {isLate(trade) ? ' · filed late' : ''}
                     </p>
                   </div>
-                  <span className="shrink-0 text-right">
+                  <span className="shrink-0 sm:text-right">
                     <span className="block font-mono text-xs font-semibold text-foreground">
                       {fmtAmountRange(trade.amount_min, trade.amount_max, trade.amount_range)}
                     </span>
@@ -85,7 +87,7 @@ export function CongressCard({ snapshot }: { snapshot: unknown }) {
       <footer className="mt-4 border-t border-border pt-3 text-[11px] leading-relaxed text-muted-foreground">
         <p>
           House disclosures only, filed up to 45 days after the trade
-          {data.as_of_date ? `; as of ${data.as_of_date}` : ''}. Informational context, not a signal.
+          {data.as_of_date ? `; as of ${fmtDate(data.as_of_date)}` : ''}. Informational context, not a signal.
         </p>
         <SourceLinks sources={data.sources} />
       </footer>

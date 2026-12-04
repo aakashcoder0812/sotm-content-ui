@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  MANAGER_PRINCIPALS,
   cleanMemberName,
   fmtAmountRange,
   fmtShares,
@@ -36,8 +37,18 @@ describe('snapshot validation', () => {
 describe('display rules copied from the report', () => {
   it('labels principals when the roster knows them', () => {
     expect(managerLabel('Pershing Square')).toBe('Pershing Square (Bill Ackman)')
+    expect(managerLabel('Greenlight Capital')).toBe('Greenlight Capital (David Einhorn)')
     expect(managerLabel('Unknown Capital')).toBe('Unknown Capital')
     expect(managerLabel('Pershing Square', {})).toBe('Pershing Square')
+  })
+
+  it('never renders doubled brackets (a name that already has a parenthetical)', () => {
+    expect(managerLabel('Capital Group (Global Investors)', { 'Capital Group (Global Investors)': 'Someone' })).toBe(
+      'Capital Group (Global Investors) · Someone',
+    )
+    for (const name of Object.keys(MANAGER_PRINCIPALS)) {
+      expect(managerLabel(name)).not.toContain(') (')
+    }
   })
 
   it('uses the report wording for transaction types', () => {

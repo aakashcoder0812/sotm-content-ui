@@ -11,11 +11,13 @@ describe('HedgeFundsCard', () => {
     render(<HedgeFundsCard snapshot={institutionalSnapshot()} />)
 
     expect(screen.getByTestId('hedge-funds-card')).toBeTruthy()
-    expect(screen.getByText(/institutional 13F movement/)).toBeTruthy()
-    // A manager can appear in both "Top adds" and "Notable managers".
-    expect(screen.getAllByText('Pershing Square (Bill Ackman)').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Bridgewater Associates (Ray Dalio)').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Greenlight Capital (DME) (David Einhorn)').length).toBeGreaterThan(0)
+    expect(
+      screen.getByText('4 tracked funds changed their NVDA stake last quarter: 2 added (1 new), 2 sold (1 exited).'),
+    ).toBeTruthy()
+    // A manager appears once per movement; repeats across blocks are dropped.
+    expect(screen.getAllByText('Pershing Square (Bill Ackman)').length).toBe(1)
+    expect(screen.getAllByText('Bridgewater Associates (Ray Dalio)').length).toBe(1)
+    expect(screen.getAllByText('Greenlight Capital (David Einhorn)').length).toBe(1)
     expect(screen.getByText('Top adds')).toBeTruthy()
     expect(screen.getByText('Top cuts & exits')).toBeTruthy()
     expect(screen.getByText('Notable managers')).toBeTruthy()
@@ -83,10 +85,74 @@ describe('HedgeFundsCard', () => {
     }
   })
 
+  it('does not repeat a manager already listed above in Notable managers', () => {
+    render(<HedgeFundsCard snapshot={institutionalSnapshot()} />)
+
+    const text = screen.getByTestId('hedge-funds-card').textContent ?? ''
+    // Viking Global is only in notable_moves, so the block survives with it alone.
+    expect(text).toContain('Notable managers')
+    expect(text).toContain('Viking Global (Andreas Halvorsen)')
+    // The three rows already under Top adds / Top cuts do not appear a second time.
+    expect(text.split('Pershing Square (Bill Ackman)')).toHaveLength(2)
+    expect(text.split('Bridgewater Associates (Ray Dalio)')).toHaveLength(2)
+    expect(text.split('Greenlight Capital (David Einhorn)')).toHaveLength(2)
+  })
+
+  it('hides Notable managers when every notable row is already listed', () => {
+    const snapshot = institutionalSnapshot()
+    const sections = snapshot.sections as Record<string, unknown>
+    const duplicateOnly = institutionalSnapshot({
+      sections: {
+        ...sections,
+        notable_moves: [...(sections.top_adds as unknown[]), ...(sections.top_cuts as unknown[])],
+      },
+    })
+
+    render(<HedgeFundsCard snapshot={duplicateOnly} />)
+
+    expect(screen.queryByText('Notable managers')).toBeNull()
+  })
+
+  it('speaks plain English in the summary and handles one fund', () => {
+    const snapshot = institutionalSnapshot({
+      summary: {
+        headline: 'NVDA had 1 institutional 13F movement(s) in the latest comparable period.',
+        movement_count: 1,
+        by_type: { cut: 1 },
+      },
+    })
+
+    render(<HedgeFundsCard snapshot={snapshot} />)
+
+    expect(screen.getByText('1 tracked fund changed its NVDA stake last quarter: 1 sold.')).toBeTruthy()
+  })
+
+  it('falls back to the gold headline when the snapshot carries no counts', () => {
+    const snapshot = institutionalSnapshot({
+      summary: { headline: 'No counts here, just words.', movement_count: undefined, by_type: undefined },
+    })
+
+    render(<HedgeFundsCard snapshot={snapshot} />)
+
+    expect(screen.getByText('No counts here, just words.')).toBeTruthy()
+  })
+
+  it('never truncates a manager name and stacks the share change on mobile', () => {
+    render(<HedgeFundsCard snapshot={institutionalSnapshot()} />)
+
+    const name = screen.getAllByText('Bridgewater Associates (Ray Dalio)')[0]
+    expect(name.className).not.toContain('truncate')
+    expect(name.className).toContain('break-words')
+
+    const row = name.closest('li')
+    expect(row?.className).toContain('flex-col')
+    expect(row?.className).toContain('sm:flex-row')
+  })
+
   it('states the as-of date, the filing lag and the source link', () => {
     render(<HedgeFundsCard snapshot={institutionalSnapshot()} />)
 
-    expect(screen.getByText(/Filed up to 45 days after quarter end; as of 2026-09-30/)).toBeTruthy()
+    expect(screen.getByText(/Filed up to 45 days after quarter end; as of Sep 30, 2026/)).toBeTruthy()
     const link = screen.getByRole('link', { name: 'SEC EDGAR Form 13F filing' })
     expect(link.getAttribute('href')).toContain('sec.gov')
   })

@@ -1,5 +1,7 @@
 import {
+  fmtDate,
   fmtShares,
+  institutionalSummaryText,
   isDisplayable,
   managerLabel,
   parseInstitutionalSnapshot,
@@ -28,8 +30,19 @@ export function HedgeFundsCard({
 
   const adds = (data.sections.top_adds ?? []).slice(0, 5).filter(isAdd)
   const cuts = (data.sections.top_cuts ?? []).slice(0, 5).filter(isCut)
+  // "Notable managers" is a third view of the same rows the two lists above
+  // already show, so only managers not listed yet survive here; the block
+  // disappears when nothing is left.
+  const listed = new Set([...adds, ...cuts].map(moveKey))
+  const seen = new Set<string>()
   const notable = (data.sections.notable_moves ?? [])
     .filter((move) => move.is_notable_manager)
+    .filter((move) => {
+      const key = moveKey(move)
+      if (listed.has(key) || seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
     .slice(0, 5)
 
   return (
@@ -54,7 +67,7 @@ export function HedgeFundsCard({
       ) : (
         <>
           <p className="text-pretty text-sm leading-relaxed text-foreground">
-            {data.summary.headline || 'Tracked managers changed their position this quarter.'}
+            {institutionalSummaryText(data)}
           </p>
 
           {adds.length > 0 && (
@@ -84,7 +97,7 @@ export function HedgeFundsCard({
       <footer className="mt-4 border-t border-border pt-3 text-[11px] leading-relaxed text-muted-foreground">
         <p>
           Filed up to 45 days after quarter end
-          {data.as_of_date ? `; as of ${data.as_of_date}` : ''}. Context, not a recommendation.
+          {data.as_of_date ? `; as of ${fmtDate(data.as_of_date)}` : ''}. Context, not a recommendation.
         </p>
         <SourceLinks sources={data.sources} />
       </footer>
@@ -98,6 +111,11 @@ function isAdd(move: InstitutionalMove): boolean {
 
 function isCut(move: InstitutionalMove): boolean {
   return move.movement_type === 'cut' || move.movement_type === 'exited'
+}
+
+/** Identity used to spot a manager already listed above (same manager, same move). */
+function moveKey(move: InstitutionalMove): string {
+  return `${move.manager_cik || move.manager_name}|${move.movement_type}`
 }
 
 function MoveList({
@@ -114,15 +132,19 @@ function MoveList({
       <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">{title}</p>
       <ul className="flex flex-col divide-y divide-border">
         {moves.map((move, index) => (
-          <li key={`${move.manager_cik ?? move.manager_name}-${index}`} className="flex items-start justify-between gap-3 py-2">
+          <li
+            key={`${move.manager_cik ?? move.manager_name}-${index}`}
+            className="flex flex-col gap-0.5 py-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3"
+          >
             <div className="min-w-0">
-              <p className="truncate text-sm font-medium text-foreground">
+              {/* Never truncate a manager: at 390px the person is the point. */}
+              <p className="whitespace-normal break-words text-sm font-medium text-foreground">
                 {managerLabel(move.manager_name, principals)}
               </p>
               <p className="text-xs text-muted-foreground">{describeMove(move)}</p>
             </div>
             <span
-              className={`shrink-0 font-mono text-xs font-semibold ${
+              className={`shrink-0 font-mono text-xs font-semibold sm:text-right ${
                 move.share_delta >= 0 ? 'text-primary' : 'text-destructive'
               }`}
             >

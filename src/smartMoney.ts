@@ -28,8 +28,12 @@ export type InstitutionalMove = {
 }
 
 export type InstitutionalSnapshot = {
+  schema_version?: string
+  source_type?: string
+  ticker?: string
   status: 'activity_found' | 'no_recent_activity' | 'unavailable' | 'stale' | 'error'
   as_of_date?: string
+  generated_at?: string
   period?: { label?: string; start_date?: string; end_date?: string }
   stale_after?: string
   summary: {
@@ -39,6 +43,7 @@ export type InstitutionalSnapshot = {
     movement_count?: number
     holder_count?: number
     holder_count_note?: string
+    by_type?: Record<string, number>
   }
   sections: {
     top_adds?: InstitutionalMove[]
@@ -68,8 +73,12 @@ export type CongressionalTrade = {
 }
 
 export type CongressionalSnapshot = {
+  schema_version?: string
+  source_type?: string
+  ticker?: string
   status: 'activity_found' | 'no_recent_activity' | 'unavailable' | 'stale' | 'error'
   as_of_date?: string
+  generated_at?: string
   period?: { label?: string; start_date?: string; end_date?: string }
   stale_after?: string
   summary: {
@@ -79,6 +88,8 @@ export type CongressionalSnapshot = {
     trade_count?: number
     member_count?: number
     late_filing_count?: number
+    spouse_or_child_count?: number
+    by_type?: Record<string, number>
   }
   sections: {
     recent_trades?: CongressionalTrade[]
@@ -257,7 +268,7 @@ export const MANAGER_PRINCIPALS: Record<string, string> = {
   'Fisher Investments': 'Ken Fisher',
   'Fundsmith': 'Terry Smith',
   'Gates Foundation Trust': 'Bill Gates',
-  'Greenlight Capital (DME)': 'David Einhorn',
+  'Greenlight Capital': 'David Einhorn',
   'H&H International': 'Duan Yongping',
   'Himalaya Capital': 'Li Lu',
   'Icahn Capital': 'Carl Icahn',
@@ -284,5 +295,37 @@ export const MANAGER_PRINCIPALS: Record<string, string> = {
 /** `Pershing Square (Bill Ackman)`, or just the name when the person is unknown. */
 export function managerLabel(name: string, principals: Record<string, string> = MANAGER_PRINCIPALS): string {
   const principal = principals[name]
-  return principal ? `${name} (${principal})` : name
+  if (!principal) return name
+  // Some display names already carry a parenthetical ("Capital Group (Global
+  // Investors)"); wrapping the person too would read "(X) (Y)", so those use a
+  // separator instead.
+  if (name.includes('(') || name.includes(')')) return `${name} · ${principal}`
+  return `${name} (${principal})`
+}
+
+/**
+ * One plain-English sentence for the 13F card, built from the gold counts
+ * rather than repeating the report's machine wording ("NVDA had 3
+ * institutional 13F movement(s) in the latest comparable period.").
+ *
+ * "4 tracked funds changed their NVDA stake last quarter: 2 added (1 new),
+ * 2 sold (1 exited)." Falls back to the gold headline only when the snapshot
+ * carries no usable counts.
+ */
+export function institutionalSummaryText(snapshot: InstitutionalSnapshot): string {
+  const byType = snapshot.summary.by_type ?? {}
+  const count = (key: string) => (typeof byType[key] === 'number' ? (byType[key] as number) : 0)
+  const added = count('add') + count('new_position')
+  const sold = count('cut') + count('exited')
+  const total = added + sold
+  if (total <= 0) {
+    return snapshot.summary.headline || 'Tracked managers changed their position last quarter.'
+  }
+
+  const ticker = snapshot.ticker ? ` ${snapshot.ticker}` : ''
+  const subject = total === 1 ? '1 tracked fund changed its' : `${total} tracked funds changed their`
+  const parts: string[] = []
+  if (added > 0) parts.push(`${added} added${count('new_position') ? ` (${count('new_position')} new)` : ''}`)
+  if (sold > 0) parts.push(`${sold} sold${count('exited') ? ` (${count('exited')} exited)` : ''}`)
+  return `${subject}${ticker} stake last quarter: ${parts.join(', ')}.`
 }

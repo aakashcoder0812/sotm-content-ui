@@ -51,7 +51,7 @@ export function institutionalSnapshot(over: Record<string, unknown> = {}) {
   const topCuts = [
     institutionalMove({
       manager_cik: '0001489933',
-      manager_name: 'Greenlight Capital (DME)',
+      manager_name: 'Greenlight Capital',
       manager_category: 'value_hedge_fund',
       movement_type: 'cut',
       current_shares: 400_000,
@@ -86,20 +86,37 @@ export function institutionalSnapshot(over: Record<string, unknown> = {}) {
     generated_at: '2026-11-14T00:00:00Z',
     stale_after: '2027-02-11T00:00:00Z',
     summary: {
-      headline: 'NVDA had 3 institutional 13F movement(s) in the latest comparable period.',
+      headline: 'NVDA had 4 institutional 13F movement(s) in the latest comparable period.',
       one_liner: 'Ranked by absolute share-count change across mapped SEC 13F common-share rows.',
       bullets: [
         'Top adds/new positions captured: 2.',
         'Top cuts/exits captured: 2.',
-        'Notable-manager moves captured: 3.',
+        'Notable-manager moves captured: 4.',
       ],
-      movement_count: 3,
+      movement_count: 4,
       by_type: { add: 1, cut: 1, exited: 1, new_position: 1 },
     },
     sections: {
       top_adds: topAdds,
       top_cuts: topCuts,
-      notable_moves: [topAdds[1], topCuts[0], topAdds[0]],
+      notable_moves: [
+        institutionalMove({
+          manager_cik: '0001103804',
+          manager_name: 'Viking Global',
+          manager_category: 'hedge_fund',
+          movement_type: 'add',
+          current_shares: 640_000,
+          previous_shares: 500_000,
+          share_delta: 140_000,
+          percent_delta: 0.28,
+          current_value_000s: 96_000,
+          previous_value_000s: 75_000,
+          rank_score: 140_000,
+        }),
+        topAdds[1],
+        topCuts[0],
+        topAdds[0],
+      ],
       notable_held: [],
       methodology_note:
         'Compares mapped common-share holdings across two SEC Form 13F data-set periods; options rows and unmapped CUSIPs are excluded.',

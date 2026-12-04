@@ -101,11 +101,25 @@ describe('CongressCard', () => {
     }
   })
 
+  it('never truncates a member or their party and state, and stacks the amount on mobile', () => {
+    render(<CongressCard snapshot={congressionalSnapshot()} />)
+
+    const member = screen.getByText(/Nancy Pelosi/)
+    expect(member.className).not.toContain('truncate')
+    expect(member.className).toContain('break-words')
+
+    const row = member.closest('li')?.firstElementChild
+    expect(row?.className).toContain('flex-col')
+    expect(row?.className).toContain('sm:flex-row')
+    // Party and district stay with the name at any width.
+    expect(member.textContent).toContain('Democrat, CA11')
+  })
+
   it('states House-only coverage, the filing lag, the as-of date and the source', () => {
     render(<CongressCard snapshot={congressionalSnapshot()} />)
 
     expect(
-      screen.getByText(/House disclosures only, filed up to 45 days after the trade; as of 2026-10-14/),
+      screen.getByText(/House disclosures only, filed up to 45 days after the trade; as of Oct 14, 2026/),
     ).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Official congressional disclosure' })).toBeTruthy()
   })
