@@ -1,0 +1,112 @@
+import { cleanup, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
+
+import { CongressCard } from '../src/CongressCard'
+import { congressionalSnapshot, congressionalTrade } from './fixtures/smart-money'
+
+afterEach(cleanup)
+
+describe('CongressCard', () => {
+  it('renders the headline and one row per disclosed trade, newest first', () => {
+    render(<CongressCard snapshot={congressionalSnapshot()} />)
+
+    expect(screen.getByTestId('congress-card')).toBeTruthy()
+    expect(screen.getByText(/members of the House filed 3 transactions/)).toBeTruthy()
+
+    const rows = screen.getAllByRole('listitem')
+    expect(rows).toHaveLength(3)
+    expect(rows[0].textContent).toContain('Nancy Pelosi')
+    expect(rows[0].textContent).toContain('Democrat, CA11')
+  })
+
+  it('shows the member, affiliation, transaction type, amount band and both dates', () => {
+    render(<CongressCard snapshot={congressionalSnapshot()} />)
+
+    const first = screen.getAllByRole('listitem')[0]
+    expect(first.textContent).toContain('Purchase')
+    // The disclosed band string wins over the numeric range (same as the report).
+    expect(first.textContent).toContain('$1,001 - $15,000')
+    expect(first.textContent).toContain('Oct 14, 2026')
+    expect(first.textContent).toContain('filed Oct 24, 2026')
+  })
+
+  it('marks a spouse account, a late filing and a partial sale the way the report does', () => {
+    render(<CongressCard snapshot={congressionalSnapshot()} />)
+
+    const text = screen.getByTestId('congress-card').textContent ?? ''
+    expect(text).toContain('Michael McCaul')
+    expect(text).toContain("spouse's account")
+    expect(text).toContain('filed late')
+    expect(text).toContain('Partial sale')
+    // House honorifics and repeated given names are cleaned, not echoed.
+    expect(text).toContain('Scott Franklin')
+    expect(text).not.toContain('Hon.')
+  })
+
+  it('computes lateness from the dates when the snapshot does not flag it', () => {
+    const trade = congressionalTrade({
+      transaction_date: '2026-01-01',
+      filing_date: '2026-04-01',
+      late: undefined,
+    })
+    render(
+      <CongressCard
+        snapshot={congressionalSnapshot({
+          sections: { all_trades: [trade], recent_trades: [trade], purchases: [trade], sales: [] },
+        })}
+      />,
+    )
+
+    expect(screen.getByTestId('congress-card').textContent).toContain('filed late')
+  })
+
+  it('caps the list at eight rows', () => {
+    const trades = Array.from({ length: 12 }, (_, index) =>
+      congressionalTrade({
+        member_name: `Hon. Member ${index}`,
+        transaction_date: `2026-10-${String(index + 1).padStart(2, '0')}`,
+        late: false,
+      }),
+    )
+    render(
+      <CongressCard
+        snapshot={congressionalSnapshot({
+          sections: { all_trades: trades, recent_trades: trades, purchases: trades, sales: [] },
+        })}
+      />,
+    )
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(8)
+  })
+
+  it('renders one honest line for no_recent_activity and no rows', () => {
+    render(<CongressCard snapshot={congressionalSnapshot({ status: 'no_recent_activity' })} />)
+
+    expect(screen.getByText('No disclosed trades in the last 12 months.')).toBeTruthy()
+    expect(screen.queryAllByRole('listitem')).toHaveLength(0)
+  })
+
+  it('renders nothing for the statuses the report hides, a passed stale_after, or a bad shape', () => {
+    for (const snapshot of [
+      congressionalSnapshot({ status: 'unavailable' }),
+      congressionalSnapshot({ status: 'stale' }),
+      congressionalSnapshot({ status: 'error' }),
+      congressionalSnapshot({ stale_after: '2020-01-01T00:00:00Z' }),
+      null,
+      { status: 'activity_found' },
+      { status: 'activity_found', summary: {}, sections: [] },
+    ]) {
+      const { container } = render(<CongressCard snapshot={snapshot} />)
+      expect(container.textContent).toBe('')
+    }
+  })
+
+  it('states House-only coverage, the filing lag, the as-of date and the source', () => {
+    render(<CongressCard snapshot={congressionalSnapshot()} />)
+
+    expect(
+      screen.getByText(/House disclosures only, filed up to 45 days after the trade; as of 2026-10-14/),
+    ).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Official congressional disclosure' })).toBeTruthy()
+  })
+})

@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest'
+
+import {
+  cleanMemberName,
+  fmtAmountRange,
+  fmtShares,
+  isLate,
+  managerLabel,
+  parseCongressionalSnapshot,
+  parseInstitutionalSnapshot,
+  signedShares,
+  tradeLabel,
+  ownerLabel,
+} from '../src/smartMoney'
+import { congressionalSnapshot, congressionalTrade, institutionalSnapshot } from './fixtures/smart-money'
+
+describe('snapshot validation', () => {
+  it('accepts the real shapes', () => {
+    expect(parseInstitutionalSnapshot(institutionalSnapshot())).not.toBeNull()
+    expect(parseCongressionalSnapshot(congressionalSnapshot())).not.toBeNull()
+  })
+
+  it('rejects arrays, strings, missing blocks and unknown statuses', () => {
+    for (const raw of [[], 'x', 42, {}, { status: 'activity_found' }, { status: 'weird', summary: {}, sections: {} }]) {
+      expect(parseInstitutionalSnapshot(raw)).toBeNull()
+      expect(parseCongressionalSnapshot(raw)).toBeNull()
+    }
+  })
+
+  it('rejects a snapshot whose stale_after has passed', () => {
+    expect(parseInstitutionalSnapshot(institutionalSnapshot({ stale_after: '2020-01-01T00:00:00Z' }))).toBeNull()
+    expect(parseCongressionalSnapshot(congressionalSnapshot({ stale_after: '2020-01-01T00:00:00Z' }))).toBeNull()
+  })
+})
+
+describe('display rules copied from the report', () => {
+  it('labels principals when the roster knows them', () => {
+    expect(managerLabel('Pershing Square')).toBe('Pershing Square (Bill Ackman)')
+    expect(managerLabel('Unknown Capital')).toBe('Unknown Capital')
+    expect(managerLabel('Pershing Square', {})).toBe('Pershing Square')
+  })
+
+  it('uses the report wording for transaction types', () => {
+    expect(tradeLabel('purchase')).toBe('Purchase')
+    expect(tradeLabel('sale')).toBe('Sale')
+    expect(tradeLabel('sale_partial')).toBe('Partial sale')
+    expect(tradeLabel('exchange')).toBe('Exchange')
+  })
+
+  it('names a spouse or dependent-child account, and says nothing for a member’s own', () => {
+    expect(ownerLabel('spouse')).toBe('spouse')
+    expect(ownerLabel('dependent_child')).toBe('dependent child')
+    expect(ownerLabel('joint')).toBe('joint account')
+    expect(ownerLabel(null)).toBeNull()
+  })
+
+  it('cleans House honorifics and repeated given names', () => {
+    expect(cleanMemberName('Hon. Nancy Pelosi')).toBe('Nancy Pelosi')
+    expect(cleanMemberName('Hon. Scott Scott Franklin')).toBe('Scott Franklin')
+    expect(cleanMemberName('Mr. Michael McCaul')).toBe('Michael McCaul')
+  })
+
+  it('formats share counts and signed changes', () => {
+    expect(fmtShares(1_234_567.6)).toBe('1,234,568')
+    expect(fmtShares(undefined)).toBe('—')
+    expect(signedShares(300_000)).toBe('+300,000')
+    expect(signedShares(-350_000)).toBe('-350,000')
+  })
+
+  it('prefers the disclosed band string and falls back to the numeric range', () => {
+    expect(fmtAmountRange(1001, 15000, '$1,001 - $15,000')).toBe('$1,001 - $15,000')
+    expect(fmtAmountRange(1001, 15000, null)).toBe('$1,001 – $15,000')
+    expect(fmtAmountRange(null, null, null)).toBe('—')
+  })
+
+  it('flags a filing more than 45 days after the trade', () => {
+    expect(isLate(congressionalTrade({ transaction_date: '2026-01-01', filing_date: '2026-02-14' }))).toBe(false)
+    expect(isLate(congressionalTrade({ transaction_date: '2026-01-01', filing_date: '2026-02-16' }))).toBe(true)
+    // A snapshot-supplied flag wins over the date arithmetic.
+    expect(
+      isLate(congressionalTrade({ transaction_date: '2026-01-01', filing_date: '2026-01-02', late: true })),
+    ).toBe(true)
+  })
+})

@@ -1,0 +1,158 @@
+import {
+  cleanMemberName,
+  fmtAmountRange,
+  fmtDate,
+  isDisplayable,
+  isLate,
+  ownerLabel,
+  parseCongressionalSnapshot,
+  tradeLabel,
+  type CongressionalTrade,
+} from './smartMoney'
+
+/**
+ * Members of Congress card — the site's version of the report's "Big Moves by
+ * Members of Congress" page. Wording (member cleaning, owner labels, amount
+ * bands, "filed late") is copied from `build-sections.ts`, `congressional_trades`.
+ *
+ * Takes the raw gold snapshot (`unknown`), validates it, and renders nothing for
+ * a status the report hides. No fetching, no Next.js imports.
+ */
+export function CongressCard({ snapshot }: { snapshot: unknown }) {
+  const data = parseCongressionalSnapshot(snapshot)
+  if (!isDisplayable(data) || !data) return null
+
+  const rows = pickRows(data.sections).slice(0, 8)
+
+  return (
+    <section
+      aria-labelledby="congress-card-title"
+      data-testid="congress-card"
+      className="rounded-xl border border-border bg-card p-5 shadow-sm"
+    >
+      <header className="mb-3 border-b border-border pb-3">
+        <h3 id="congress-card-title" className="font-heading text-base font-bold text-foreground">
+          Members of Congress
+        </h3>
+        <p className="mt-1 text-[11px] uppercase tracking-[0.05em] text-muted-foreground">
+          House periodic transaction reports
+        </p>
+      </header>
+
+      {data.status === 'no_recent_activity' ? (
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          No disclosed trades in the last 12 months.
+        </p>
+      ) : (
+        <>
+          <p className="text-pretty text-sm leading-relaxed text-foreground">
+            {data.summary.headline || 'Members of the House filed trades in this stock.'}
+          </p>
+
+          <ul className="mt-4 flex flex-col divide-y divide-border">
+            {rows.map((trade, index) => (
+              <li key={`${trade.member_name}-${trade.transaction_date}-${index}`} className="py-2.5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-foreground">
+                      {cleanMemberName(trade.member_name)}
+                      {memberAffiliation(trade) && (
+                        <span className="font-normal text-muted-foreground"> · {memberAffiliation(trade)}</span>
+                      )}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {tradeLabel(trade.transaction_type)}
+                      {ownerLabel(trade.owner) ? ` · ${ownerLabel(trade.owner)}'s account` : ''}
+                      {isLate(trade) ? ' · filed late' : ''}
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-right">
+                    <span className="block font-mono text-xs font-semibold text-foreground">
+                      {fmtAmountRange(trade.amount_min, trade.amount_max, trade.amount_range)}
+                    </span>
+                    <span className="block text-[11px] text-muted-foreground">
+                      {fmtDate(trade.transaction_date)}
+                      {trade.filing_date ? ` · filed ${fmtDate(trade.filing_date)}` : ''}
+                    </span>
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      <footer className="mt-4 border-t border-border pt-3 text-[11px] leading-relaxed text-muted-foreground">
+        <p>
+          House disclosures only, filed up to 45 days after the trade
+          {data.as_of_date ? `; as of ${data.as_of_date}` : ''}. Informational context, not a signal.
+        </p>
+        <SourceLinks sources={data.sources} />
+      </footer>
+    </section>
+  )
+}
+
+/**
+ * `all_trades` carries the `late` flag the parser computes; `recent_trades` is
+ * the short list. Prefer the fuller one, newest first, one row per disclosure.
+ */
+function pickRows(sections: {
+  all_trades?: CongressionalTrade[]
+  recent_trades?: CongressionalTrade[]
+  purchases?: CongressionalTrade[]
+  sales?: CongressionalTrade[]
+}): CongressionalTrade[] {
+  const source = sections.all_trades?.length ? sections.all_trades : sections.recent_trades ?? []
+  const seen = new Set<string>()
+  const rows: CongressionalTrade[] = []
+  for (const trade of [...source].sort(byTradeDateDesc)) {
+    const key = [
+      trade.member_name,
+      trade.transaction_type,
+      trade.transaction_date,
+      trade.amount_min,
+      trade.amount_max,
+      trade.asset_description,
+    ].join('|')
+    if (seen.has(key)) continue
+    seen.add(key)
+    rows.push(trade)
+  }
+  return rows
+}
+
+function byTradeDateDesc(a: CongressionalTrade, b: CongressionalTrade): number {
+  const left = Date.parse(`${(a.transaction_date ?? '').slice(0, 10)}T00:00:00Z`)
+  const right = Date.parse(`${(b.transaction_date ?? '').slice(0, 10)}T00:00:00Z`)
+  return (Number.isFinite(right) ? right : 0) - (Number.isFinite(left) ? left : 0)
+}
+
+/** "Democrat · CA11" -> "Democrat, CA11"; falls back to the district alone. */
+function memberAffiliation(trade: CongressionalTrade): string {
+  const parts = [trade.party, trade.state_district].filter((part): part is string => !!part && part !== 'null')
+  return parts.join(', ')
+}
+
+function SourceLinks({ sources }: { sources?: { label?: string; url?: string }[] }) {
+  const links = (sources ?? []).filter((source) => source?.url).slice(0, 3)
+  if (!links.length) return null
+  return (
+    <p className="mt-1">
+      Source:{' '}
+      {links.map((source, index) => (
+        <span key={source.url}>
+          {index > 0 && ', '}
+          <a
+            href={source.url}
+            target="_blank"
+            rel="noreferrer noopener"
+            className="underline decoration-dotted underline-offset-2 hover:text-primary"
+          >
+            {source.label || 'House disclosure'}
+          </a>
+        </span>
+      ))}
+    </p>
+  )
+}
