@@ -1,3 +1,4 @@
+import { SectionNumber } from './SectionNumber'
 import {
   cleanMemberName,
   fmtAmountRange,
@@ -18,7 +19,17 @@ import {
  * Takes the raw gold snapshot (`unknown`), validates it, and renders nothing for
  * a status the report hides. No fetching, no Next.js imports.
  */
-export function CongressCard({ snapshot }: { snapshot: unknown }) {
+export function CongressCard({
+  snapshot,
+  number,
+  id,
+}: {
+  snapshot: unknown
+  /** Section number shown before the title ("10"), matching ThesisSection. */
+  number?: number
+  /** Anchor id for a table-of-contents link. */
+  id?: string
+}) {
   const data = parseCongressionalSnapshot(snapshot)
   if (!isDisplayable(data) || !data) return null
 
@@ -26,13 +37,15 @@ export function CongressCard({ snapshot }: { snapshot: unknown }) {
 
   return (
     <section
+      id={id}
       aria-labelledby="congress-card-title"
       data-testid="congress-card"
-      className="rounded-xl border border-border bg-card p-5 shadow-sm"
+      className="scroll-mt-24 rounded-xl border border-border bg-card p-5 shadow-sm"
     >
       <header className="mb-3 border-b border-border pb-3">
-        <h3 id="congress-card-title" className="font-heading text-base font-bold text-foreground">
-          Members of Congress
+        <h3 id="congress-card-title" className="flex items-center gap-2.5 font-heading text-base font-bold text-foreground">
+          <SectionNumber number={number} />
+          <span>Members of Congress</span>
         </h3>
         <p className="mt-1 text-[11px] uppercase tracking-[0.05em] text-muted-foreground">
           House periodic transaction reports

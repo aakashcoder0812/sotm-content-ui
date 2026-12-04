@@ -156,4 +156,16 @@ describe('HedgeFundsCard', () => {
     const link = screen.getByRole('link', { name: 'SEC EDGAR Form 13F filing' })
     expect(link.getAttribute('href')).toContain('sec.gov')
   })
+
+  it('shows a section number and anchor id when given, and none by default', () => {
+    const { rerender } = render(<HedgeFundsCard snapshot={institutionalSnapshot()} number={9} id="section-9" />)
+    const card = screen.getByTestId('hedge-funds-card')
+    expect(card.id).toBe('section-9')
+    expect(card.querySelector('h3')?.textContent).toBe('09Hedge Funds & Billionaires')
+
+    rerender(<HedgeFundsCard snapshot={institutionalSnapshot()} />)
+    const plain = screen.getByTestId('hedge-funds-card')
+    expect(plain.id).toBe('')
+    expect(plain.querySelector('h3')?.textContent).toBe('Hedge Funds & Billionaires')
+  })
 })

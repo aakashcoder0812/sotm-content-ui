@@ -123,4 +123,16 @@ describe('CongressCard', () => {
     ).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Official congressional disclosure' })).toBeTruthy()
   })
+
+  it('shows a section number and anchor id when given, and none by default', () => {
+    const { rerender } = render(<CongressCard snapshot={congressionalSnapshot()} number={10} id="section-10" />)
+    const card = screen.getByTestId('congress-card')
+    expect(card.id).toBe('section-10')
+    expect(card.querySelector('h3')?.textContent).toBe('10Members of Congress')
+
+    rerender(<CongressCard snapshot={congressionalSnapshot()} />)
+    const plain = screen.getByTestId('congress-card')
+    expect(plain.id).toBe('')
+    expect(plain.querySelector('h3')?.textContent).toBe('Members of Congress')
+  })
 })

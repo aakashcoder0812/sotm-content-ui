@@ -1,3 +1,4 @@
+import { SectionNumber } from './SectionNumber'
 import {
   fmtDate,
   fmtShares,
@@ -21,9 +22,15 @@ import {
 export function HedgeFundsCard({
   snapshot,
   principals,
+  number,
+  id,
 }: {
   snapshot: unknown
   principals?: Record<string, string>
+  /** Section number shown before the title ("09"), matching ThesisSection. */
+  number?: number
+  /** Anchor id for a table-of-contents link. */
+  id?: string
 }) {
   const data = parseInstitutionalSnapshot(snapshot)
   if (!isDisplayable(data) || !data) return null
@@ -47,13 +54,15 @@ export function HedgeFundsCard({
 
   return (
     <section
+      id={id}
       aria-labelledby="hedge-funds-card-title"
       data-testid="hedge-funds-card"
-      className="rounded-xl border border-border bg-card p-5 shadow-sm"
+      className="scroll-mt-24 rounded-xl border border-border bg-card p-5 shadow-sm"
     >
       <header className="mb-3 border-b border-border pb-3">
-        <h3 id="hedge-funds-card-title" className="font-heading text-base font-bold text-foreground">
-          Hedge Funds &amp; Billionaires
+        <h3 id="hedge-funds-card-title" className="flex items-center gap-2.5 font-heading text-base font-bold text-foreground">
+          <SectionNumber number={number} />
+          <span>Hedge Funds &amp; Billionaires</span>
         </h3>
         <p className="mt-1 text-[11px] uppercase tracking-[0.05em] text-muted-foreground">
           Latest 13F filings
