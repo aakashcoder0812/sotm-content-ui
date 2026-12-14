@@ -2,7 +2,12 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { CongressCard } from '../src/CongressCard'
-import { congressionalSnapshot, congressionalTrade } from './fixtures/smart-money'
+import {
+  congressionalSnapshot,
+  congressionalTrade,
+  mixedCongressionalSnapshot,
+  senateCongressionalTrade,
+} from './fixtures/smart-money'
 
 afterEach(cleanup)
 
@@ -12,7 +17,7 @@ describe('CongressCard', () => {
 
     expect(screen.getByTestId('congress-card')).toBeTruthy()
     expect(screen.getByTestId('smart-money-takeaway').textContent).toContain(
-      '3 members of the House filed 3 trades in this stock, mostly sales (1 in a spouse',
+      '3 representatives filed 3 trades in this stock, mostly sales (1 in a spouse',
     )
     expect(screen.getByTestId('smart-money-stats').textContent).toContain('1 of 3')
     expect(screen.getByTestId('smart-money-split').textContent).toContain('1 purchase')
@@ -127,6 +132,82 @@ describe('CongressCard', () => {
       screen.getByText(/House disclosures only, filed up to 45 days after the trade; as of Oct 14, 2026/),
     ).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Official congressional disclosure' })).toBeTruthy()
+  })
+
+  it('shows the chamber subtitle, Sen./Rep. prefix and a House badge for House-only snapshots', () => {
+    render(<CongressCard snapshot={congressionalSnapshot()} />)
+
+    expect(screen.getByText('House periodic transaction reports')).toBeTruthy()
+    const badges = screen.getAllByTestId('chamber-badge')
+    expect(badges).toHaveLength(3)
+    expect(badges.every((badge) => badge.textContent === 'House')).toBe(true)
+    expect(screen.getAllByRole('listitem')[0].textContent).toContain('Rep. Nancy Pelosi')
+  })
+
+  it('renders mixed House and Senate snapshots with badges, counts and both-chamber wording', () => {
+    render(<CongressCard snapshot={mixedCongressionalSnapshot()} />)
+
+    expect(screen.getByText('House and Senate periodic transaction reports')).toBeTruthy()
+    const stats = screen.getByTestId('smart-money-stats').textContent ?? ''
+    expect(stats).toContain('Senators')
+    expect(stats).toContain('Representatives')
+    expect(stats).toContain('2')
+    expect(screen.getByTestId('smart-money-takeaway').textContent).toContain(
+      '2 senators and 2 representatives filed 4 trades in this stock',
+    )
+    const badges = screen.getAllByTestId('chamber-badge').map((badge) => badge.textContent)
+    expect(badges.filter((b) => b === 'Senate')).toHaveLength(2)
+    expect(badges.filter((b) => b === 'House')).toHaveLength(2)
+    const rows = screen.getAllByRole('listitem')
+    const senateRow = rows.find((row) => row.textContent?.includes('Rand Paul'))
+    expect(senateRow?.textContent).toContain('Sen. Rand Paul')
+    expect(senateRow?.textContent).toContain('Republican, KY')
+    expect(senateRow?.textContent).toContain('Senate')
+    expect(screen.getByText(/House and Senate disclosures, filed up to 45 days after the trade/)).toBeTruthy()
+  })
+
+  it('renders a Senate-only snapshot with Senate-only wording', () => {
+    const trade = { ...senateCongressionalTrade(), late: false }
+    render(
+      <CongressCard
+        snapshot={congressionalSnapshot({
+          sections: { all_trades: [trade], recent_trades: [trade], purchases: [trade], sales: [] },
+          summary: {
+            headline: '1 senator filed 1 transaction in this stock.',
+            trade_count: 1,
+            member_count: 1,
+            by_type: { purchase: 1 },
+            spouse_or_child_count: 0,
+            late_filing_count: 0,
+          },
+          sources: [{ label: 'Official Senate disclosure (eFD)', url: trade.source_url }],
+          quality: { warnings: [] },
+        })}
+      />,
+    )
+
+    expect(screen.getByText('Senate periodic transaction reports')).toBeTruthy()
+    expect(screen.getByTestId('smart-money-takeaway').textContent).toContain(
+      '1 senator filed 1 trade in this stock',
+    )
+    expect(screen.getAllByTestId('chamber-badge')[0].textContent).toBe('Senate')
+    expect(screen.getAllByRole('listitem')[0].textContent).toContain('Sen. Rand Paul')
+    expect(screen.getByText(/Senate disclosures, filed up to 45 days after the trade/)).toBeTruthy()
+  })
+
+  it('treats snapshots without source_chamber as House rows', () => {
+    const trades = [congressionalTrade({ source_chamber: undefined })]
+    render(
+      <CongressCard
+        snapshot={congressionalSnapshot({
+          sections: { all_trades: trades, recent_trades: trades, purchases: trades, sales: [] },
+        })}
+      />,
+    )
+
+    expect(screen.getAllByTestId('chamber-badge')[0].textContent).toBe('House')
+    expect(screen.getAllByRole('listitem')[0].textContent).toContain('Rep. Nancy Pelosi')
+    expect(screen.getByText('House periodic transaction reports')).toBeTruthy()
   })
 
   it('shows a section number and anchor id when given, and none by default', () => {

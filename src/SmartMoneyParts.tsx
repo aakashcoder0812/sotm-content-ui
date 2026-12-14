@@ -14,7 +14,7 @@ export function StatStrip({ stats }: { stats: Stat[] }) {
   return (
     <dl
       data-testid="smart-money-stats"
-      className={`mt-4 grid gap-2 sm:gap-3 ${stats.length >= 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}
+      className={`mt-4 grid gap-2 sm:gap-3 ${stats.length >= 5 ? 'grid-cols-2 sm:grid-cols-5' : stats.length >= 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}
     >
       {stats.map((stat) => (
         <div key={stat.label} className="rounded-lg border border-border bg-secondary/60 px-2 py-3 text-center">
