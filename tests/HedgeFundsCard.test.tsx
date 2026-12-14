@@ -169,3 +169,12 @@ describe('HedgeFundsCard', () => {
     expect(plain.querySelector('h3')?.textContent).toBe('Hedge Funds & Billionaires')
   })
 })
+
+describe('HedgeFundsCard stats and takeaway', () => {
+  it('shows the stat strip, the split bar and a hedged takeaway', () => {
+    render(<HedgeFundsCard snapshot={institutionalSnapshot()} />)
+    expect(screen.getByTestId('smart-money-stats').textContent).toMatch(/Added or opened/)
+    expect(screen.getByTestId('smart-money-split')).toBeTruthy()
+    expect(screen.getByTestId('smart-money-takeaway').textContent).toMatch(/context, not a signal/)
+  })
+})

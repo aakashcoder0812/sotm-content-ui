@@ -7,11 +7,16 @@ import { congressionalSnapshot, congressionalTrade } from './fixtures/smart-mone
 afterEach(cleanup)
 
 describe('CongressCard', () => {
-  it('renders the headline and one row per disclosed trade, newest first', () => {
+  it('renders the explainer, stats, takeaway and one row per disclosed trade, newest first', () => {
     render(<CongressCard snapshot={congressionalSnapshot()} />)
 
     expect(screen.getByTestId('congress-card')).toBeTruthy()
-    expect(screen.getByText(/members of the House filed 3 transactions/)).toBeTruthy()
+    expect(screen.getByTestId('smart-money-takeaway').textContent).toContain(
+      '3 members of the House filed 3 trades in this stock, mostly sales (1 in a spouse',
+    )
+    expect(screen.getByTestId('smart-money-stats').textContent).toContain('1 of 3')
+    expect(screen.getByTestId('smart-money-split').textContent).toContain('1 purchase')
+    expect(screen.getByTestId('smart-money-split').textContent).toContain('2 sales')
 
     const rows = screen.getAllByRole('listitem')
     expect(rows).toHaveLength(3)

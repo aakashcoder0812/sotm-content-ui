@@ -333,3 +333,88 @@ export function institutionalSummaryText(snapshot: InstitutionalSnapshot): strin
   if (sold > 0) parts.push(`${sold} sold${count('exited') ? ` (${count('exited')} exited)` : ''}`)
   return `${subject}${ticker} stake last quarter: ${parts.join(', ')}.`
 }
+
+/** Added vs sold counts from the gold `by_type` (new positions count as adds, exits as sells). */
+export function institutionalCounts(snapshot: InstitutionalSnapshot): { added: number; sold: number } {
+  const byType = snapshot.summary.by_type ?? {}
+  const count = (key: string) => (typeof byType[key] === 'number' ? (byType[key] as number) : 0)
+  return { added: count('add') + count('new_position'), sold: count('cut') + count('exited') }
+}
+
+/** "2026-06-30" -> "Q2 2026"; null when the date does not parse. */
+export function quarterLabel(iso?: string | null): string | null {
+  if (!iso) return null
+  const date = new Date(iso.length <= 10 ? `${iso}T00:00:00Z` : iso)
+  if (Number.isNaN(date.getTime())) return null
+  return `Q${Math.floor(date.getUTCMonth() / 3) + 1} ${date.getUTCFullYear()}`
+}
+
+/**
+ * The "so what" for the 13F card. Deliberately hedged, no recommendation: the
+ * report's own callout says 13F is delayed context, not a signal.
+ */
+export function institutionalTakeaway(snapshot: InstitutionalSnapshot): string {
+  const { added, sold } = institutionalCounts(snapshot)
+  const holders = snapshot.summary.holder_count
+  const held =
+    typeof holders === 'number' ? ` ${holders.toLocaleString('en-US')} managers reported owning it in total.` : ''
+  if (added + sold <= 0) return `No tracked manager changed its stake last quarter.${held}`
+  const lean =
+    added > sold * 1.25
+      ? 'More funds were buying than selling, a modest vote of confidence from big money'
+      : sold > added * 1.25
+        ? 'More funds were trimming than adding, so big money was a little cooler on it'
+        : 'Buyers and sellers roughly cancelled out, so big money was not leaning either way'
+  return `${lean}.${held} The filings are about 45 days old, so treat them as context, not a signal.`
+}
+
+export type CongressStats = {
+  members: number
+  trades: number
+  buys: number
+  sells: number
+  family: number
+  late: number
+  tiles: { value: string; label: string }[]
+}
+
+/** Headline figures for the Congress card: gold summary counts, else counted from the rows. */
+export function congressStats(snapshot: CongressionalSnapshot): CongressStats {
+  const rows = snapshot.sections.all_trades?.length
+    ? snapshot.sections.all_trades
+    : snapshot.sections.recent_trades ?? []
+  const byType = snapshot.summary.by_type ?? {}
+  const typeCount = (...keys: string[]) =>
+    keys.reduce((n, k) => n + (typeof byType[k] === 'number' ? (byType[k] as number) : 0), 0)
+  const rowBuys = rows.filter((t) => t.transaction_type === 'purchase').length
+  const rowSells = rows.filter((t) => t.transaction_type.startsWith('sale')).length
+  const buys = Object.keys(byType).length ? typeCount('purchase') : rowBuys
+  const sells = Object.keys(byType).length ? typeCount('sale', 'sale_partial', 'sale_full') : rowSells
+  const num = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback)
+  const members = num(snapshot.summary.member_count, new Set(rows.map((t) => cleanMemberName(t.member_name))).size)
+  const trades = num(snapshot.summary.trade_count, rows.length)
+  const family = num(
+    snapshot.summary.spouse_or_child_count,
+    rows.filter((t) => t.owner === 'spouse' || t.owner === 'dependent_child').length,
+  )
+  const late = num(snapshot.summary.late_filing_count, rows.filter(isLate).length)
+  const tiles = [
+    { value: String(members), label: members === 1 ? 'Member traded it' : 'Members traded it' },
+    { value: String(trades), label: 'Trades filed' },
+    { value: `${family} of ${trades}`, label: 'In spouse or child accounts' },
+    { value: String(late), label: 'Filed past the deadline' },
+  ]
+  return { members, trades, buys, sells, family, late, tiles }
+}
+
+export function congressTakeaway(stats: CongressStats): string {
+  const { members, trades, buys, sells, family, late } = stats
+  const who = `${members} ${members === 1 ? 'member' : 'members'} of the House filed ${trades} ${trades === 1 ? 'trade' : 'trades'} in this stock`
+  const lean =
+    buys > sells * 1.25 ? ', mostly purchases' : sells > buys * 1.25 ? ', mostly sales' : ', a fairly even mix of buying and selling'
+  const extras = [
+    family > 0 ? `${family} in a spouse's or child's account` : '',
+    late > 0 ? `${late} filed late` : '',
+  ].filter(Boolean)
+  return `${who}${lean}${extras.length ? ` (${extras.join(', ')})` : ''}. Ranges are wide and filings lag, so it is background colour, not a trading signal.`
+}

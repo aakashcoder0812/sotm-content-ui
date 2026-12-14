@@ -1,6 +1,9 @@
 import { SectionNumber } from './SectionNumber'
+import { Explainer, SplitBar, StatStrip, Takeaway } from './SmartMoneyParts'
 import {
   cleanMemberName,
+  congressStats,
+  congressTakeaway,
   fmtAmountRange,
   fmtDate,
   isDisplayable,
@@ -34,6 +37,7 @@ export function CongressCard({
   if (!isDisplayable(data) || !data) return null
 
   const rows = pickRows(data.sections).slice(0, 8)
+  const stats = congressStats(data)
 
   return (
     <section
@@ -58,11 +62,26 @@ export function CongressCard({
         </p>
       ) : (
         <>
-          <p className="text-pretty text-sm leading-relaxed text-foreground">
-            {data.summary.headline || 'Members of the House filed trades in this stock.'}
+          <Explainer>
+            Members of Congress must report their stock trades within 45 days (the STOCK Act), including a
+            spouse&apos;s or child&apos;s. Filings give a dollar range, never an exact amount.
+          </Explainer>
+
+          <StatStrip stats={stats.tiles} />
+          <SplitBar
+            positive={stats.buys}
+            negative={stats.sells}
+            positiveLabel={stats.buys === 1 ? 'purchase' : 'purchases'}
+            negativeLabel={stats.sells === 1 ? 'sale' : 'sales'}
+          />
+
+          <Takeaway>{congressTakeaway(stats)}</Takeaway>
+
+          <p className="mb-1 mt-4 text-[11px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+            Most recent disclosures
           </p>
 
-          <ul className="mt-4 flex flex-col divide-y divide-border">
+          <ul className="flex flex-col divide-y divide-border">
             {rows.map((trade, index) => (
               <li key={`${trade.member_name}-${trade.transaction_date}-${index}`} className="py-2.5">
                 <div className="flex flex-col gap-0.5 sm:flex-row sm:items-start sm:justify-between sm:gap-3">

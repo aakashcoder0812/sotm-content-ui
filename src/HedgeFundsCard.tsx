@@ -1,12 +1,17 @@
 import { SectionNumber } from './SectionNumber'
+import { Explainer, SplitBar, StatStrip, Takeaway, type Stat } from './SmartMoneyParts'
 import {
   fmtDate,
   fmtShares,
   institutionalSummaryText,
+  institutionalTakeaway,
+  quarterLabel,
   isDisplayable,
   managerLabel,
+  institutionalCounts,
   parseInstitutionalSnapshot,
   signedShares,
+  type InstitutionalSnapshot,
   type InstitutionalMove,
 } from './smartMoney'
 
@@ -35,6 +40,7 @@ export function HedgeFundsCard({
   const data = parseInstitutionalSnapshot(snapshot)
   if (!isDisplayable(data) || !data) return null
 
+  const counts = institutionalCounts(data)
   const adds = (data.sections.top_adds ?? []).slice(0, 5).filter(isAdd)
   const cuts = (data.sections.top_cuts ?? []).slice(0, 5).filter(isCut)
   // "Notable managers" is a third view of the same rows the two lists above
@@ -75,9 +81,24 @@ export function HedgeFundsCard({
         </p>
       ) : (
         <>
-          <p className="text-pretty text-sm leading-relaxed text-foreground">
+          <Explainer>
+            Big investors managing over $100M must disclose what they own 45 days after each quarter ends (SEC Form
+            13F). Here is who bought or sold this stock, and how many funds hold it.
+          </Explainer>
+
+          <p className="mt-3 text-pretty text-sm font-medium leading-relaxed text-foreground">
             {institutionalSummaryText(data)}
           </p>
+
+          <StatStrip stats={hedgeStats(data)} />
+          <SplitBar
+            positive={counts.added}
+            negative={counts.sold}
+            positiveLabel="added or opened"
+            negativeLabel="cut or exited"
+          />
+
+          <Takeaway>{institutionalTakeaway(data)}</Takeaway>
 
           {adds.length > 0 && (
             <MoveList
@@ -112,6 +133,21 @@ export function HedgeFundsCard({
       </footer>
     </section>
   )
+}
+
+function hedgeStats(data: InstitutionalSnapshot): Stat[] {
+  const { added, sold } = institutionalCounts(data)
+  const stats: Stat[] = []
+  const quarter = quarterLabel(data.period?.end_date ?? data.as_of_date)
+  if (quarter) stats.push({ value: quarter, label: 'Filing quarter' })
+  if (typeof data.summary.holder_count === 'number') {
+    stats.push({ value: data.summary.holder_count.toLocaleString('en-US'), label: 'Managers holding it' })
+  }
+  if (added + sold > 0) {
+    stats.push({ value: String(added), label: 'Added or opened' })
+    stats.push({ value: String(sold), label: 'Cut or exited' })
+  }
+  return stats
 }
 
 function isAdd(move: InstitutionalMove): boolean {
