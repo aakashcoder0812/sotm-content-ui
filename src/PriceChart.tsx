@@ -14,23 +14,47 @@ import { cn } from './cn'
 
 const RANGES = ['1M', '6M', '1Y', '5Y'] as const
 type Range = (typeof RANGES)[number]
+export type PriceHistory = Record<string, number[][]> | null | undefined
 
-// price.history keys are range labels; each value is [timestampMs, price] pairs
-// from the real API (Price.history: Record<string, number[][]>). Moved here
-// verbatim from stockofthemonth-frontend/components/stock/price-chart.tsx so
-// SOTM Studio's draft preview renders the exact same chart the public site
-// will show, not a lookalike -- see docs/content-rendering-parity-design.md.
-function seriesForRange(history: Record<string, number[][]> | null | undefined, range: Range) {
-  const points = history?.[range]
+// The live `C#<ticker>/PRICE` items carry OHLCV bars: [timestampMs, open, high, low, close,
+// volume]. The chart plots the close (index 4) — index 1 was the open, which drew a series
+// that did not match the price the page shows next to it. Older/simpler payloads still
+// arrive as [timestampMs, price] pairs, and those are still accepted.
+const CLOSE_INDEX = 4
+const TRADING_DAYS = { '1M': 21, '6M': 126 } as const
+
+export function closeOf(bar: number[]): number {
+  const value = bar.length > CLOSE_INDEX ? bar[CLOSE_INDEX] : bar[1]
+  return Number(value)
+}
+
+// Today's items have 1D/1W/3M/1Y/5Y and no 1M/6M, so the two short tabs asked for a key
+// that was never written and rendered "Price chart temporarily unavailable". Until every
+// published item carries 1M/6M, take them from the newest 21 / 126 points of 1Y.
+function pointsFor(history: PriceHistory, range: Range): number[][] {
+  const direct = history?.[range]
+  if (direct && direct.length > 0) return direct
+  if (range !== '1M' && range !== '6M') return []
+  const source = history?.['1Y']
+  if (!source || source.length === 0) return []
+  return source.slice(-TRADING_DAYS[range])
+}
+
+export function seriesForRange(history: PriceHistory, range: Range) {
+  const points = pointsFor(history, range)
   if (!points || points.length === 0) return []
   const shortRange = range === '1M' || range === '6M'
-  return points.map(([ts, price]) => {
-    const d = new Date(ts)
-    const label = shortRange
-      ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-      : d.toLocaleDateString('en-US', { month: 'short', year: '2-digit' })
-    return { label, price: Number(price.toFixed(2)) }
-  })
+  return points
+    .map((bar) => {
+      const price = closeOf(bar)
+      if (!Number.isFinite(price)) return null
+      const d = new Date(bar[0])
+      const label = shortRange
+        ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+        : d.toLocaleDateString('en-US', { month: 'short', year: '2-digit' })
+      return { label, price: Number(price.toFixed(2)) }
+    })
+    .filter((point): point is { label: string; price: number } => point !== null)
 }
 
 export function PriceChart({
@@ -38,7 +62,7 @@ export function PriceChart({
   history,
 }: {
   ticker: string
-  history: Record<string, number[][]> | null | undefined
+  history: PriceHistory
 }) {
   const [range, setRange] = useState<Range>('1Y')
   const data = useMemo(() => seriesForRange(history, range), [history, range])
