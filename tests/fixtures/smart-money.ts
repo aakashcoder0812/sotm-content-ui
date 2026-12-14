@@ -205,6 +205,8 @@ export function mixedCongressionalSnapshot(over: Record<string, unknown> = {}) {
   const allTrades = [house[0], house[1], ...senate]
   return {
     ...base,
+    as_of_date: '2026-11-25',
+    period: { label: '2026-08-19 to 2026-11-25', start_date: '2026-08-19', end_date: '2026-11-25' },
     sections: {
       ...base.sections,
       recent_trades: allTrades,
@@ -280,7 +282,7 @@ export function congressionalSnapshot(over: Record<string, unknown> = {}) {
     source_type: 'congressional_trades',
     ticker: 'NVDA',
     status: 'activity_found',
-    as_of_date: '2026-10-14',
+    as_of_date: '2026-11-20',
     period: { label: '2026-08-19 to 2026-11-20', start_date: '2026-08-19', end_date: '2026-11-20' },
     generated_at: '2026-11-21T00:00:00Z',
     stale_after: '2027-01-05T00:00:00Z',
@@ -303,7 +305,7 @@ export function congressionalSnapshot(over: Record<string, unknown> = {}) {
         'Uses accepted rows parsed from official congressional disclosure documents; amounts are disclosed as ranges and are informational only.',
     },
     sources: [
-      { label: 'Official congressional disclosure', url: 'https://disclosures-clerk.house.gov/public_disc/ptr-pdfs/2026/20035411.pdf' },
+      { label: 'Official House disclosure', url: 'https://disclosures-clerk.house.gov/public_disc/ptr-pdfs/2026/20035411.pdf' },
     ],
     quality: {
       coverage: 'parsed_official_disclosures',

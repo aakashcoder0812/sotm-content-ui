@@ -183,6 +183,18 @@ export function chamberPrefix(trade: { source_chamber?: string | null }): 'Sen.'
   return chamberOfTrade(trade) === 'Senate' ? 'Sen.' : 'Rep.'
 }
 
+/** Newest filing date in the rows; falls back to snapshot.as_of_date when no rows are dated. */
+export function congressAsOf(snapshot: CongressionalSnapshot): string | undefined {
+  const rows = snapshot.sections.all_trades?.length
+    ? snapshot.sections.all_trades
+    : snapshot.sections.recent_trades ?? []
+  const dates = rows
+    .map((t) => (t.filing_date ?? '').slice(0, 10))
+    .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+    .sort()
+  return dates.length ? dates[dates.length - 1] : snapshot.as_of_date
+}
+
 /** Which chambers the snapshot's rows actually cover -> card subtitle. */
 export function congressChamberLabel(snapshot: CongressionalSnapshot): string {
   const rows = snapshot.sections.all_trades?.length

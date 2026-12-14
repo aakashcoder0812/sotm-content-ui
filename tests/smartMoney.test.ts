@@ -5,6 +5,7 @@ import {
   chamberOfTrade,
   chamberPrefix,
   cleanMemberName,
+  congressAsOf,
   congressChamberLabel,
   congressStats,
   congressTakeaway,
@@ -116,6 +117,18 @@ describe('display rules copied from the report', () => {
     expect((senateOnly.senators, senateOnly.representatives)).toEqual((1, 0))
     expect(congressTakeaway(senateOnly)).toContain('1 senator filed 1 trade')
     expect(congressTakeaway(senateOnly)).not.toContain('representative')
+  })
+
+  it('computes as-of from the newest filing date in the rows', () => {
+    expect(congressAsOf(congressionalSnapshot())).toBe('2026-11-20')
+    expect(congressAsOf(mixedCongressionalSnapshot())).toBe('2026-11-25')
+    expect(congressAsOf(mixedCongressionalSnapshot({ as_of_date: '2026-10-14' }))).toBe('2026-11-25')
+    expect(
+      congressAsOf(congressionalSnapshot({
+        sections: { all_trades: [], recent_trades: [] },
+        as_of_date: '2026-10-14',
+      })),
+    ).toBe('2026-10-14')
   })
 
   it('labels the chambers present in the snapshot', () => {

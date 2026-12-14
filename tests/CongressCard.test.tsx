@@ -129,9 +129,9 @@ describe('CongressCard', () => {
     render(<CongressCard snapshot={congressionalSnapshot()} />)
 
     expect(
-      screen.getByText(/House disclosures only, filed up to 45 days after the trade; as of Oct 14, 2026/),
+      screen.getByText(/House disclosures only, filed up to 45 days after the trade; as of Nov 20, 2026/),
     ).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Official congressional disclosure' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Official House disclosure' })).toBeTruthy()
   })
 
   it('shows the chamber subtitle, Sen./Rep. prefix and a House badge for House-only snapshots', () => {
@@ -208,6 +208,13 @@ describe('CongressCard', () => {
     expect(screen.getAllByTestId('chamber-badge')[0].textContent).toBe('House')
     expect(screen.getAllByRole('listitem')[0].textContent).toContain('Rep. Nancy Pelosi')
     expect(screen.getByText('House periodic transaction reports')).toBeTruthy()
+  })
+
+  it('uses the newest filing date in the rows for as-of, even if snapshot.as_of_date is stale', () => {
+    render(<CongressCard snapshot={mixedCongressionalSnapshot({ as_of_date: '2026-10-14' })} />)
+    expect(screen.getByText(/House and Senate disclosures, filed up to 45 days after the trade; as of Nov 25, 2026/)).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Official House disclosure' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Official Senate disclosure (eFD)' })).toBeTruthy()
   })
 
   it('shows a section number and anchor id when given, and none by default', () => {

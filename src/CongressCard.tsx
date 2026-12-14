@@ -4,6 +4,7 @@ import {
   chamberOfTrade,
   chamberPrefix,
   cleanMemberName,
+  congressAsOf,
   congressChamberLabel,
   congressStats,
   congressTakeaway,
@@ -42,12 +43,13 @@ export function CongressCard({
   const rows = pickRows(data.sections).slice(0, 8)
   const stats = congressStats(data)
   const chamberLabel = congressChamberLabel(data)
+  const asOf = congressAsOf(data)
   const coverage =
     chamberLabel === 'House periodic transaction reports'
       ? 'House disclosures only'
       : chamberLabel === 'Senate periodic transaction reports'
         ? 'Senate disclosures'
-        : 'House and Senate disclosures' 
+        : 'House and Senate disclosures'
 
   return (
     <section
@@ -130,7 +132,7 @@ export function CongressCard({
       <footer className="mt-4 border-t border-border pt-3 text-[11px] leading-relaxed text-muted-foreground">
         <p>
           {coverage}, filed up to 45 days after the trade
-          {data.as_of_date ? `; as of ${fmtDate(data.as_of_date)}` : ''}. Informational context, not a signal.
+          {asOf ? `; as of ${fmtDate(asOf)}` : ''}. Informational context, not a signal.
         </p>
         <SourceLinks sources={data.sources} />
       </footer>
@@ -206,7 +208,7 @@ function SourceLinks({ sources }: { sources?: { label?: string; url?: string }[]
             rel="noreferrer noopener"
             className="underline decoration-dotted underline-offset-2 hover:text-primary"
           >
-            {source.label || 'House disclosure'}
+            {source.label || 'Official House disclosure'}
           </a>
         </span>
       ))}
