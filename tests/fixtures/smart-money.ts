@@ -161,6 +161,89 @@ export function congressionalTrade(over: Record<string, unknown> = {}) {
   }
 }
 
+export function senateCongressionalTrade(over: Record<string, unknown> = {}) {
+  return congressionalTrade({
+    member_name: 'Rand Paul',
+    source_chamber: 'Senate',
+    state_district: 'KY',
+    party: 'Republican',
+    owner: 'self',
+    transaction_type: 'purchase',
+    transaction_date: '2026-11-07',
+    notification_date: null,
+    filing_date: '2026-11-25',
+    amount_min: 1_001,
+    amount_max: 15_000,
+    amount_range: '$1,001 - $15,000',
+    source_doc_id: '99dc7269-2f99-4c8b-8d0c-a3a91328af84',
+    source_url: 'https://efdsearch.senate.gov/search/view/ptr/99dc7269-2f99-4c8b-8d0c-a3a91328af84/',
+    source_label: 'Official Senate disclosure (eFD)',
+    ...over,
+  })
+}
+
+export function mixedCongressionalSnapshot(over: Record<string, unknown> = {}) {
+  const base = congressionalSnapshot()
+  const house = (base.sections.all_trades as Record<string, unknown>[])
+  const senate = [
+    { ...senateCongressionalTrade(), late: false },
+    {
+      ...senateCongressionalTrade({
+        member_name: 'Sheldon Whitehouse',
+        state_district: 'RI',
+        party: 'Democrat',
+        owner: 'spouse',
+        transaction_type: 'sale_partial',
+        transaction_date: '2026-10-15',
+        filing_date: '2026-11-02',
+        source_doc_id: '02b5fe88-e8e1-4ef3-b6b5-6a46b420fb3c',
+        source_url: 'https://efdsearch.senate.gov/search/view/ptr/02b5fe88-e8e1-4ef3-b6b5-6a46b420fb3c/',
+      }),
+      late: false,
+    },
+  ]
+  const allTrades = [house[0], house[1], ...senate]
+  return {
+    ...base,
+    as_of_date: '2026-11-25',
+    period: { label: '2026-08-19 to 2026-11-25', start_date: '2026-08-19', end_date: '2026-11-25' },
+    sections: {
+      ...base.sections,
+      recent_trades: allTrades,
+      all_trades: allTrades,
+      purchases: [house[0], senate[0]],
+      sales: [house[1], senate[1]],
+    },
+    summary: {
+      ...base.summary,
+      headline: '2 senators and 2 representatives filed 4 transactions in this stock: 2 purchases and 2 sales.',
+      trade_count: 4,
+      member_count: 4,
+      by_chamber: {
+        House: { trade_count: 2, member_count: 2 },
+        Senate: { trade_count: 2, member_count: 2 },
+      },
+      senator_count: 2,
+      representative_count: 2,
+      by_type: { purchase: 2, sale: 1, sale_partial: 1 },
+      spouse_or_child_count: 2,
+      late_filing_count: 1,
+    },
+    sources: [
+      ...(base.sources as Record<string, unknown>[]),
+      {
+        label: 'Official Senate disclosure (eFD)',
+        url: 'https://efdsearch.senate.gov/search/view/ptr/99dc7269-2f99-4c8b-8d0c-a3a91328af84/',
+      },
+    ],
+    quality: {
+      ...base.quality,
+      warnings: ['House and Senate periodic transaction reports.'],
+    },
+    ...over,
+  }
+}
+
 export function congressionalSnapshot(over: Record<string, unknown> = {}) {
   const allTrades = [
     { ...congressionalTrade(), late: false },
@@ -199,7 +282,7 @@ export function congressionalSnapshot(over: Record<string, unknown> = {}) {
     source_type: 'congressional_trades',
     ticker: 'NVDA',
     status: 'activity_found',
-    as_of_date: '2026-10-14',
+    as_of_date: '2026-11-20',
     period: { label: '2026-08-19 to 2026-11-20', start_date: '2026-08-19', end_date: '2026-11-20' },
     generated_at: '2026-11-21T00:00:00Z',
     stale_after: '2027-01-05T00:00:00Z',
@@ -222,7 +305,7 @@ export function congressionalSnapshot(over: Record<string, unknown> = {}) {
         'Uses accepted rows parsed from official congressional disclosure documents; amounts are disclosed as ranges and are informational only.',
     },
     sources: [
-      { label: 'Official congressional disclosure', url: 'https://disclosures-clerk.house.gov/public_disc/ptr-pdfs/2026/20035411.pdf' },
+      { label: 'Official House disclosure', url: 'https://disclosures-clerk.house.gov/public_disc/ptr-pdfs/2026/20035411.pdf' },
     ],
     quality: {
       coverage: 'parsed_official_disclosures',

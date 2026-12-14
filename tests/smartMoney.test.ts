@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest'
 
 import {
   MANAGER_PRINCIPALS,
+  chamberOfTrade,
+  chamberPrefix,
   cleanMemberName,
+  congressAsOf,
+  congressChamberLabel,
+  congressStats,
+  congressTakeaway,
   fmtAmountRange,
   fmtShares,
   isLate,
@@ -13,7 +19,13 @@ import {
   tradeLabel,
   ownerLabel,
 } from '../src/smartMoney'
-import { congressionalSnapshot, congressionalTrade, institutionalSnapshot } from './fixtures/smart-money'
+import {
+  congressionalSnapshot,
+  congressionalTrade,
+  institutionalSnapshot,
+  mixedCongressionalSnapshot,
+  senateCongressionalTrade,
+} from './fixtures/smart-money'
 
 describe('snapshot validation', () => {
   it('accepts the real shapes', () => {
@@ -67,10 +79,69 @@ describe('display rules copied from the report', () => {
     expect(ownerLabel(null)).toBeNull()
   })
 
-  it('cleans House honorifics and repeated given names', () => {
+  it('cleans House honorifics and repeated given names, keeping Senate middle initials', () => {
     expect(cleanMemberName('Hon. Nancy Pelosi')).toBe('Nancy Pelosi')
     expect(cleanMemberName('Hon. Scott Scott Franklin')).toBe('Scott Franklin')
     expect(cleanMemberName('Mr. Michael McCaul')).toBe('Michael McCaul')
+    expect(cleanMemberName('Thomas H Tuberville')).toBe('Thomas H Tuberville')
+    expect(cleanMemberName('Rafael E Cruz')).toBe('Rafael E Cruz')
+  })
+
+  it('treats missing source_chamber as House and maps chamber helpers', () => {
+    const old = congressionalTrade({ source_chamber: undefined })
+    expect(chamberOfTrade(old)).toBe('House')
+    expect(chamberPrefix(old)).toBe('Rep.')
+    expect(chamberOfTrade(senateCongressionalTrade())).toBe('Senate')
+    expect(chamberPrefix(senateCongressionalTrade())).toBe('Sen.')
+    expect(parseCongressionalSnapshot({ ...congressionalSnapshot({ sections: { all_trades: [old] } }) })).not.toBeNull()
+  })
+
+  it('counts senators and representatives and words the takeaway by chamber', () => {
+    const mixed = congressStats(mixedCongressionalSnapshot())
+    expect((mixed.senators, mixed.representatives, mixed.trades)).toEqual((2, 2, 4))
+    expect(mixed.tiles.map((t) => t.label)).toContain('Senators')
+    expect(mixed.tiles.map((t) => t.label)).toContain('Representatives')
+    expect(congressTakeaway(mixed)).toContain('2 senators and 2 representatives filed 4 trades')
+
+    const houseOnly = congressStats(congressionalSnapshot())
+    expect((houseOnly.senators, houseOnly.representatives)).toEqual((0, 3))
+    expect(congressTakeaway(houseOnly)).toContain('3 representatives filed 3 trades')
+    expect(congressTakeaway(houseOnly)).not.toContain('senator')
+
+    const senateOnly = congressStats(
+      congressionalSnapshot({
+        sections: { all_trades: [senateCongressionalTrade()], recent_trades: [senateCongressionalTrade()] },
+        summary: { trade_count: 1, member_count: 1, by_type: { purchase: 1 } },
+      }),
+    )
+    expect((senateOnly.senators, senateOnly.representatives)).toEqual((1, 0))
+    expect(congressTakeaway(senateOnly)).toContain('1 senator filed 1 trade')
+    expect(congressTakeaway(senateOnly)).not.toContain('representative')
+  })
+
+  it('computes as-of from the newest filing date in the rows', () => {
+    expect(congressAsOf(congressionalSnapshot())).toBe('2026-11-20')
+    expect(congressAsOf(mixedCongressionalSnapshot())).toBe('2026-11-25')
+    expect(congressAsOf(mixedCongressionalSnapshot({ as_of_date: '2026-10-14' }))).toBe('2026-11-25')
+    expect(
+      congressAsOf(congressionalSnapshot({
+        sections: { all_trades: [], recent_trades: [] },
+        as_of_date: '2026-10-14',
+      })),
+    ).toBe('2026-10-14')
+  })
+
+  it('labels the chambers present in the snapshot', () => {
+    expect(congressChamberLabel(congressionalSnapshot())).toBe('House periodic transaction reports')
+    expect(congressChamberLabel(mixedCongressionalSnapshot())).toBe('House and Senate periodic transaction reports')
+    expect(
+      congressChamberLabel(
+        congressionalSnapshot({
+          sections: { all_trades: [senateCongressionalTrade()] },
+          summary: { trade_count: 1, member_count: 1 },
+        }),
+      ),
+    ).toBe('Senate periodic transaction reports')
   })
 
   it('formats share counts and signed changes', () => {

@@ -59,6 +59,9 @@ export type InstitutionalSnapshot = {
 export type CongressionalTrade = {
   party?: string | null
   member_name: string
+  /** Absent on older gold snapshots: those are House rows. */
+  source_chamber?: string | null
+  source_label?: string | null
   state_district?: string | null
   owner?: string | null
   asset_description?: string
@@ -89,6 +92,9 @@ export type CongressionalSnapshot = {
     member_count?: number
     late_filing_count?: number
     spouse_or_child_count?: number
+    by_chamber?: Record<string, { trade_count?: number; member_count?: number }>
+    senator_count?: number
+    representative_count?: number
     by_type?: Record<string, number>
   }
   sections: {
@@ -165,6 +171,52 @@ export function parseCongressionalSnapshot(raw: unknown): CongressionalSnapshot 
 
 export function isDisplayable(snapshot: { status: string } | null): boolean {
   return !!snapshot && (snapshot.status === 'activity_found' || snapshot.status === 'no_recent_activity')
+}
+
+/** Older snapshots have no source_chamber: they are House disclosures. */
+export function chamberOfTrade(trade: { source_chamber?: string | null }): 'House' | 'Senate' {
+  return String(trade?.source_chamber ?? '').toLowerCase() === 'senate' ? 'Senate' : 'House'
+}
+
+/** The PDF's member-item prefix: Sen. for senators, Rep. for representatives. */
+export function chamberPrefix(trade: { source_chamber?: string | null }): 'Sen.' | 'Rep.' {
+  return chamberOfTrade(trade) === 'Senate' ? 'Sen.' : 'Rep.'
+}
+
+/** Newest filing date in the rows; falls back to snapshot.as_of_date when no rows are dated. */
+export function congressAsOf(snapshot: CongressionalSnapshot): string | undefined {
+  const rows = snapshot.sections.all_trades?.length
+    ? snapshot.sections.all_trades
+    : snapshot.sections.recent_trades ?? []
+  const dates = rows
+    .map((t) => (t.filing_date ?? '').slice(0, 10))
+    .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+    .sort()
+  return dates.length ? dates[dates.length - 1] : snapshot.as_of_date
+}
+
+/** Which chambers the snapshot's rows actually cover -> card subtitle. */
+export function congressChamberLabel(snapshot: CongressionalSnapshot): string {
+  const rows = snapshot.sections.all_trades?.length
+    ? snapshot.sections.all_trades
+    : snapshot.sections.recent_trades ?? []
+  let hasHouse = rows.some((t) => chamberOfTrade(t) === 'House')
+  let hasSenate = rows.some((t) => chamberOfTrade(t) === 'Senate')
+  if (!rows.length) {
+    const byChamber = snapshot.summary.by_chamber
+    if (byChamber) {
+      hasHouse = (byChamber.House?.trade_count ?? 0) > 0
+      hasSenate = (byChamber.Senate?.trade_count ?? 0) > 0
+    }
+    if (!hasHouse && !hasSenate) {
+      const warnings = (snapshot.quality?.warnings ?? []).join(' ').toLowerCase()
+      if (warnings.includes('house of representatives periodic transaction reports only')) return 'House periodic transaction reports'
+      return 'House and Senate periodic transaction reports'
+    }
+  }
+  if (hasHouse && hasSenate) return 'House and Senate periodic transaction reports'
+  if (hasSenate) return 'Senate periodic transaction reports'
+  return 'House periodic transaction reports'
 }
 
 /** `new_position` -> `New position`, same title-casing the PDF uses. */
@@ -370,6 +422,8 @@ export function institutionalTakeaway(snapshot: InstitutionalSnapshot): string {
 
 export type CongressStats = {
   members: number
+  senators: number
+  representatives: number
   trades: number
   buys: number
   sells: number
@@ -392,6 +446,22 @@ export function congressStats(snapshot: CongressionalSnapshot): CongressStats {
   const sells = Object.keys(byType).length ? typeCount('sale', 'sale_partial', 'sale_full') : rowSells
   const num = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback)
   const members = num(snapshot.summary.member_count, new Set(rows.map((t) => cleanMemberName(t.member_name))).size)
+  const tradeRows = rows
+  const rowSenatorNames = new Set(
+    tradeRows.filter((t) => chamberOfTrade(t) === 'Senate').map((t) => cleanMemberName(t.member_name)),
+  )
+  const rowRepNames = new Set(
+    tradeRows.filter((t) => chamberOfTrade(t) === 'House').map((t) => cleanMemberName(t.member_name)),
+  )
+  const byChamber = snapshot.summary.by_chamber
+  const senators = num(
+    snapshot.summary.senator_count,
+    typeof byChamber?.Senate?.member_count === 'number' ? byChamber.Senate.member_count : rowSenatorNames.size,
+  )
+  const representatives = num(
+    snapshot.summary.representative_count,
+    typeof byChamber?.House?.member_count === 'number' ? byChamber.House.member_count : rowRepNames.size,
+  )
   const trades = num(snapshot.summary.trade_count, rows.length)
   const family = num(
     snapshot.summary.spouse_or_child_count,
@@ -399,17 +469,27 @@ export function congressStats(snapshot: CongressionalSnapshot): CongressStats {
   )
   const late = num(snapshot.summary.late_filing_count, rows.filter(isLate).length)
   const tiles = [
-    { value: String(members), label: members === 1 ? 'Member traded it' : 'Members traded it' },
+    { value: String(senators), label: 'Senators' },
+    { value: String(representatives), label: 'Representatives' },
     { value: String(trades), label: 'Trades filed' },
     { value: `${family} of ${trades}`, label: 'In spouse or child accounts' },
     { value: String(late), label: 'Filed past the deadline' },
   ]
-  return { members, trades, buys, sells, family, late, tiles }
+  return { members, senators, representatives, trades, buys, sells, family, late, tiles }
+}
+
+export function congressSubject(stats: { senators: number; representatives: number }): string {
+  const parts: string[] = []
+  if (stats.senators) parts.push(`${stats.senators} ${stats.senators === 1 ? 'senator' : 'senators'}`)
+  if (stats.representatives) {
+    parts.push(`${stats.representatives} ${stats.representatives === 1 ? 'representative' : 'representatives'}`)
+  }
+  return parts.length ? parts.join(' and ') : 'Members of Congress'
 }
 
 export function congressTakeaway(stats: CongressStats): string {
-  const { members, trades, buys, sells, family, late } = stats
-  const who = `${members} ${members === 1 ? 'member' : 'members'} of the House filed ${trades} ${trades === 1 ? 'trade' : 'trades'} in this stock`
+  const { trades, buys, sells, family, late } = stats
+  const who = `${congressSubject(stats)} filed ${trades} ${trades === 1 ? 'trade' : 'trades'} in this stock`
   const lean =
     buys > sells * 1.25 ? ', mostly purchases' : sells > buys * 1.25 ? ', mostly sales' : ', a fairly even mix of buying and selling'
   const extras = [

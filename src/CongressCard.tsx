@@ -1,7 +1,11 @@
 import { SectionNumber } from './SectionNumber'
 import { Explainer, SplitBar, StatStrip, Takeaway } from './SmartMoneyParts'
 import {
+  chamberOfTrade,
+  chamberPrefix,
   cleanMemberName,
+  congressAsOf,
+  congressChamberLabel,
   congressStats,
   congressTakeaway,
   fmtAmountRange,
@@ -38,6 +42,14 @@ export function CongressCard({
 
   const rows = pickRows(data.sections).slice(0, 8)
   const stats = congressStats(data)
+  const chamberLabel = congressChamberLabel(data)
+  const asOf = congressAsOf(data)
+  const coverage =
+    chamberLabel === 'House periodic transaction reports'
+      ? 'House disclosures only'
+      : chamberLabel === 'Senate periodic transaction reports'
+        ? 'Senate disclosures'
+        : 'House and Senate disclosures'
 
   return (
     <section
@@ -52,7 +64,7 @@ export function CongressCard({
           <span>Members of Congress</span>
         </h3>
         <p className="mt-1 text-[11px] uppercase tracking-[0.05em] text-muted-foreground">
-          House periodic transaction reports
+          {chamberLabel}
         </p>
       </header>
 
@@ -89,10 +101,11 @@ export function CongressCard({
                     {/* Never truncate a member or their party/state: at 390px
                         "Nancy Pelosi..." was dropping "· Democrat, CA11". */}
                     <p className="whitespace-normal break-words text-sm font-medium text-foreground">
-                      {cleanMemberName(trade.member_name)}
+                      {chamberPrefix(trade)} {cleanMemberName(trade.member_name)}
                       {memberAffiliation(trade) && (
                         <span className="font-normal text-muted-foreground"> · {memberAffiliation(trade)}</span>
                       )}
+                      <ChamberBadge chamber={chamberOfTrade(trade)} />
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {tradeLabel(trade.transaction_type)}
@@ -118,8 +131,8 @@ export function CongressCard({
 
       <footer className="mt-4 border-t border-border pt-3 text-[11px] leading-relaxed text-muted-foreground">
         <p>
-          House disclosures only, filed up to 45 days after the trade
-          {data.as_of_date ? `; as of ${fmtDate(data.as_of_date)}` : ''}. Informational context, not a signal.
+          {coverage}, filed up to 45 days after the trade
+          {asOf ? `; as of ${fmtDate(asOf)}` : ''}. Informational context, not a signal.
         </p>
         <SourceLinks sources={data.sources} />
       </footer>
@@ -143,6 +156,7 @@ function pickRows(sections: {
   for (const trade of [...source].sort(byTradeDateDesc)) {
     const key = [
       trade.member_name,
+      chamberOfTrade(trade),
       trade.transaction_type,
       trade.transaction_date,
       trade.amount_min,
@@ -163,6 +177,17 @@ function byTradeDateDesc(a: CongressionalTrade, b: CongressionalTrade): number {
 }
 
 /** "Democrat · CA11" -> "Democrat, CA11"; falls back to the district alone. */
+function ChamberBadge({ chamber }: { chamber: 'House' | 'Senate' }) {
+  return (
+    <span
+      data-testid="chamber-badge"
+      className="ml-1.5 inline-flex items-center rounded border border-border bg-secondary px-1.5 py-0.5 align-middle text-[10px] font-semibold uppercase leading-none tracking-[0.05em] text-muted-foreground"
+    >
+      {chamber}
+    </span>
+  )
+}
+
 function memberAffiliation(trade: CongressionalTrade): string {
   const parts = [trade.party, trade.state_district].filter((part): part is string => !!part && part !== 'null')
   return parts.join(', ')
@@ -183,7 +208,7 @@ function SourceLinks({ sources }: { sources?: { label?: string; url?: string }[]
             rel="noreferrer noopener"
             className="underline decoration-dotted underline-offset-2 hover:text-primary"
           >
-            {source.label || 'House disclosure'}
+            {source.label || 'Official House disclosure'}
           </a>
         </span>
       ))}
